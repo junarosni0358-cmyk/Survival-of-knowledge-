@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>FIQH QUEST: Survival of Knowledge — Misi Solat Ketika Sakit</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #05070a; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #f1f5f9; }
+  #gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  /* HUD Layer */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
+
+  /* Top Left: Radar Minimap */
+  #minimap-wrap {
+    position: absolute; top: 14px; left: 14px;
+    width: 146px; height: 146px; border-radius: 50%;
+    border: 2px solid #eab308; background: rgba(7, 11, 18, 0.88);
+    box-shadow: 0 0 20px rgba(234, 179, 8, 0.25), inset 0 0 18px rgba(0,0,0,0.9);
+    overflow: hidden;
+  }
+  #minimap { width: 100%; height: 100%; display: block; }
+  #zone-badge {
+    position: absolute; top: 166px; left: 14px;
+    background: rgba(10, 14, 22, 0.85); border-left: 3px solid #eab308;
+    padding: 5px 10px; border-radius: 4px; font-size: 11px; font-weight: 700;
+    letter-spacing: 0.6px; text-transform: uppercase; color: #fde047;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+
+  /* Top Center: Timer & Zone Status */
+  #top-center {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  #timer-box {
+    background: rgba(10, 14, 22, 0.88); border: 1px solid rgba(234, 179, 8, 0.45);
+    padding: 6px 18px; border-radius: 20px; font-size: 15px; font-weight: 800;
+    letter-spacing: 1px; color: #fff; display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+  }
+  #timer-box span.dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+  #zone-warning {
+    background: rgba(185, 28, 28, 0.88); border: 1px solid #f87171;
+    padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: 700;
+    color: #fff; display: none; animation: pulse 1.2s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+  /* Top Right: Score & Progress */
+  #top-right {
+    position: absolute; top: 14px; right: 14px;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  }
+  .stat-card {
+    background: rgba(10, 14, 22, 0.88); border: 1px solid rgba(255,255,255,0.12);
+    border-right: 3px solid #eab308; padding: 7px 14px; border-radius: 6px;
+    text-align: right; min-width: 145px; box-shadow: 0 4px 14px rgba(0,0,0,0.55);
+  }
+  .stat-label { font-size: 10px; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.8px; }
+  .stat-val { font-size: 18px; font-weight: 800; color: #f8fafc; }
+  .stat-val span { color: #eab308; }
+  #boost-pills { display: flex; gap: 6px; }
+  .boost-pill {
+    background: rgba(15, 23, 42, 0.9); border: 1px solid #38bdf8; color: #38bdf8;
+    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 10px; display: none;
+  }
+  #audio-toggle {
+    pointer-events: auto; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.2);
+    color: #e2e8f0; padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+
+  /* Center Banner */
+  #mission-banner {
+    position: absolute; top: 24%; left: 50%; transform: translate(-50%, -50%);
+    background: linear-gradient(90deg, transparent, rgba(10, 14, 22, 0.94), transparent);
+    border-top: 1px solid rgba(234, 179, 8, 0.6); border-bottom: 1px solid rgba(234, 179, 8, 0.6);
+    padding: 12px 38px; text-align: center; opacity: 0; transition: opacity 0.4s ease;
+    max-width: 90%;
+  }
+  #mission-banner h3 { font-size: 14px; color: #eab308; letter-spacing: 1.5px; text-transform: uppercase; }
+  #mission-banner p { font-size: 13px; color: #e2e8f0; margin-top: 3px; }
+
+  /* Bottom Left: Virtual Joystick */
+  #joystick-zone {
+    position: absolute; bottom: 24px; left: 24px; width: 130px; height: 130px;
+    border-radius: 50%; background: rgba(255, 255, 255, 0.06);
+    border: 2px solid rgba(234, 179, 8, 0.35); pointer-events: auto; touch-action: none;
+  }
+  #joystick-knob {
+    position: absolute; top: 50%; left: 50%; width: 52px; height: 52px;
+    margin: -26px 0 0 -26px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #fde047, #ca8a04);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.6); pointer-events: none;
+  }
+
+  /* Bottom Right: Action Buttons */
+  #action-buttons {
+    position: absolute; bottom: 24px; right: 24px;
+    width: 190px; height: 165px; pointer-events: auto;
+  }
+  .act-btn {
+    position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25);
+    background: rgba(15, 23, 42, 0.85); color: #fff; font-weight: 800;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.65); cursor: pointer; touch-action: manipulation;
+    transition: transform 0.08s ease, background 0.15s ease;
+  }
+  .act-btn:active, .act-btn.active { transform: scale(0.92); background: rgba(234, 179, 8, 0.35); border-color: #eab308; }
+  #btn-jump { width: 64px; height: 64px; right: 6px; bottom: 82px; font-size: 11px; }
+  #btn-sprint { width: 64px; height: 64px; right: 84px; bottom: 12px; font-size: 11px; }
+  #btn-interact {
+    width: 78px; height: 78px; right: 4px; bottom: 4px;
+    background: linear-gradient(135deg, #ca8a04, #854d0e); border-color: #fde047;
+    font-size: 12px; display: none; animation: glowBtn 1.4s infinite;
+  }
+  @keyframes glowBtn {
+    0%, 100% { box-shadow: 0 0 12px rgba(234, 179, 8, 0.5); }
+    50% { box-shadow: 0 0 26px rgba(253, 224, 71, 0.95); }
+  }
+
+  /* Desktop hint */
+  #controls-hint {
+    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; color: rgba(226, 232, 240, 0.65); background: rgba(10,14,22,0.7);
+    padding: 4px 12px; border-radius: 12px; white-space: nowrap;
+  }
+
+  /* Overlays (Start, Quiz, Victory) */
+  .overlay {
+    position: fixed; inset: 0; z-index: 30;
+    background: radial-gradient(circle at center, rgba(15, 23, 42, 0.88), rgba(4, 6, 11, 0.97));
+    display: flex; align-items: center; justify-content: center; padding: 18px;
+  }
+  .panel {
+    width: 100%; max-width: 560px; background: linear-gradient(180deg, #0f172a, #090d16);
+    border: 1px solid rgba(234, 179, 8, 0.45); border-radius: 16px; padding: 26px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 30px rgba(234, 179, 8, 0.12);
+    max-height: 92vh; overflow-y: auto;
+  }
+  .badge-top {
+    display: inline-block; background: rgba(234, 179, 8, 0.15); border: 1px solid #eab308;
+    color: #fde047; font-size: 11px; font-weight: 800; padding: 4px 12px;
+    border-radius: 20px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px;
+  }
+  h1.title { font-size: 28px; font-weight: 900; letter-spacing: 0.5px; color: #fff; line-height: 1.15; }
+  h1.title span { color: #eab308; }
+  .subtitle { font-size: 13px; color: #94a3b8; margin-top: 8px; line-height: 1.55; }
+
+  .feature-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0;
+  }
+  .feat-item {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+    padding: 10px 12px; border-radius: 10px; font-size: 12px; color: #cbd5e1;
+  }
+  .feat-item strong { display: block; color: #fde047; font-size: 12px; margin-bottom: 2px; }
+
+  .opt-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.04); padding: 10px 14px; border-radius: 10px;
+    margin-bottom: 16px; font-size: 13px;
+  }
+  .opt-row input { width: 18px; height: 18px; accent-color: #eab308; cursor: pointer; }
+
+  .primary-btn {
+    width: 100%; padding: 14px; border: none; border-radius: 10px;
+    background: linear-gradient(135deg, #eab308, #b45309); color: #090d16;
+    font-size: 15px; font-weight: 900; letter-spacing: 0.8px; text-transform: uppercase;
+    cursor: pointer; box-shadow: 0 6px 20px rgba(234, 179, 8, 0.35);
+    transition: transform 0.12s ease;
+  }
+  .primary-btn:hover { transform: translateY(-1px); }
+
+  /* Quiz Modal */
+  #quiz-overlay { display: none; }
+  .q-meta { display: flex; justify-content: space-between; font-size: 12px; color: #eab308; font-weight: 700; margin-bottom: 8px; }
+  .q-text { font-size: 16px; font-weight: 700; color: #fff; line-height: 1.5; margin-bottom: 16px; }
+  .q-options { display: flex; flex-direction: column; gap: 10px; }
+  .q-opt {
+    background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(148, 163, 184, 0.25);
+    padding: 12px 14px; border-radius: 10px; color: #f1f5f9; font-size: 13.5px;
+    text-align: left; cursor: pointer; transition: all 0.15s ease; font-weight: 600;
+  }
+  .q-opt:hover:not(:disabled) { border-color: #eab308; background: rgba(234, 179, 8, 0.14); }
+  .q-opt.correct { background: rgba(22, 163, 74, 0.3); border-color: #22c55e; color: #bbf7d0; }
+  .q-opt.wrong { background: rgba(220, 38, 38, 0.3); border-color: #ef4444; color: #fecaca; }
+  #q-feedback {
+    margin-top: 14px; padding: 12px; border-radius: 10px; font-size: 13px; line-height: 1.5;
+    background: rgba(15, 23, 42, 0.95); border-left: 4px solid #eab308; display: none;
+  }
+  #q-continue { margin-top: 14px; display: none; }
+
+  /* End Screen */
+  #end-overlay { display: none; text-align: center; }
+  .score-circle {
+    width: 120px; height: 120px; border-radius: 50%; margin: 16px auto;
+    border: 4px solid #eab308; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: radial-gradient(circle, rgba(234,179,8,0.18), transparent);
+  }
+  .score-circle .big { font-size: 34px; font-weight: 900; color: #fff; }
+  .score-circle .small { font-size: 12px; color: #eab308; font-weight: 700; }
+  .rank-title { font-size: 20px; font-weight: 800; color: #fde047; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="minimap-wrap"><canvas id="minimap" width="146" height="146"></canvas></div>
+  <div id="zone-badge">Zon: Bandar Ilmu</div>
+
+  <div id="top-center">
+    <div id="timer-box"><span class="dot"></span> <span id="timer-text">08:00</span></div>
+    <div id="zone-warning">ZON CABARAN MENGECIL — MENUJU KE MARKAS AKHIR!</div>
+  </div>
+
+  <div id="top-right">
+    <div class="stat-card">
+      <div class="stat-label">Markah Ilmu</div>
+      <div class="stat-val"><span id="score-val">0</span> / 10</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Kristal Fiqh</div>
+      <div class="stat-val"><span id="crystal-val">0</span> / 10</div>
+    </div>
+    <div id="boost-pills">
+      <div id="pill-speed" class="boost-pill">LAJU 2X</div>
+      <div id="pill-jump" class="boost-pill">LOMPAT TINGGI</div>
+    </div>
+    <button id="audio-toggle">Audio: ON</button>
+  </div>
+
+  <div id="mission-banner">
+    <h3 id="banner-title">MISI BERMULA</h3>
+    <p id="banner-sub">Terokai jalan raya Terengganu & kumpul 10 Kristal Fiqh Solat Ketika Sakit.</p>
+  </div>
+
+  <div id="joystick-zone"><div id="joystick-knob"></div></div>
+
+  <div id="action-buttons">
+    <button id="btn-jump" class="act-btn">LOMPAT</button>
+    <button id="btn-sprint" class="act-btn">PECU</button>
+    <button id="btn-interact" class="act-btn">AKTIF<br>KRISTAL</button>
+  </div>
+
+  <div id="controls-hint">WASD / Anak Panah: Gerak • Shift: Pecu • Space: Lompat • E: Aktif Kristal • Seret Skrin: Kamera</div>
+</div>
+
+<!-- START SCREEN -->
+<div id="start-overlay" class="overlay">
+  <div class="panel">
+    <div class="badge-top">Edisi Terengganu • Open-World 3D</div>
+    <h1 class="title">FIQH QUEST:<br><span>SURVIVAL OF KNOWLEDGE</span></h1>
+    <p class="subtitle">
+      Misi Solat Ketika Sakit. Terokai rangkaian jalan raya moden bertema gelap di Terengganu—dari Jambatan Angkat hingga Masjid Kristal—bersama pengembara Muslim berbaju hitam elegan.
+    </p>
+    <div class="feature-grid">
+      <div class="feat-item"><strong>5 Lokasi Utama</strong>Bandar Ilmu, Hospital, Perkampungan Islam, Hutan Kristal & Markas Akhir.</div>
+      <div class="feat-item"><strong>10 Kristal Fiqh</strong>Uji kefahaman kaifiat solat berdiri, duduk, baring, isyarat, tayammum & rukhsah.</div>
+      <div class="feat-item"><strong>Rangkaian Jalan Raya</strong>Lebuh raya berasfalt hitam dengan lampu jalan, jambatan ikonik & pek kuasa.</div>
+      <div class="feat-item"><strong>Bebas Pertempuran</strong>Fokus penuh pada eksplorasi 3D, pengurusan masa & ilmu fardu ain.</div>
+    </div>
+    <div class="opt-row">
+      <label for="chk-zone">Aktifkan Zon Cabaran Mengecil (Pengurusan Masa)</label>
+      <input type="checkbox" id="chk-zone" checked />
+    </div>
+    <button id="start-btn" class="primary-btn">MULA EKSPEDISI SEKARANG</button>
+  </div>
+</div>
+
+<!-- QUIZ MODAL -->
+<div id="quiz-overlay" class="overlay">
+  <div class="panel">
+    <div class="q-meta">
+      <span id="q-location">LOKASI: BANDAR ILMU</span>
+      <span id="q-number">KRISTAL 1 / 10</span>
+    </div>
+    <div id="q-question" class="q-text">Soalan Fiqh</div>
+    <div id="q-options" class="q-options"></div>
+    <div id="q-feedback"></div>
+    <button id="q-continue" class="primary-btn">TERUSKAN PENGEMBARAAN</button>
+  </div>
+</div>
+
+<!-- END SCREEN -->
+<div id="end-overlay" class="overlay">
+  <div class="panel">
+    <div class="badge-top">Misi Tamat</div>
+    <h1 class="title">KEPUTUSAN <span>FIQH QUEST</span></h1>
+    <div class="score-circle">
+      <div class="big" id="final-score">0/10</div>
+      <div class="small">MARKAH</div>
+    </div>
+    <div class="rank-title" id="final-rank">PENCARI ILMU</div>
+    <p class="subtitle" id="final-desc" style="margin-bottom: 18px;"></p>
+    <button id="restart-btn" class="primary-btn">MAIN SEMULA MISI</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ==================== 1. FIQH EDUCATIONAL DATA (10 MISSIONS) ====================
+const FIQH_MISSIONS = [
+  {
+    id: 1, zone: "Bandar Ilmu (Kuala Terengganu)", x: 0, z: -26,
+    q: "Apakah hukum asal bagi seseorang yang masih mampu berdiri tegak ketika menunaikan solat fardu?",
+    opts: [
+      "Wajib berdiri tegak kerana berdiri merupakan rukun solat fardu bagi yang mampu",
+      "Sunat sahaja dan boleh terus duduk untuk keselesaan",
+      "Harus memilih sama ada berdiri atau baring",
+      "Makruh berdiri jika berasa sedikit letih"
+    ],
+    ans: 0,
+    exp: "Berdiri (Qiyam) adalah rukun solat fardu. Seseorang wajib berdiri selagi berkuasa melakukannya tanpa memudaratkan diri."
+  },
+  {
+    id: 2, zone: "Bandar Ilmu (Dataran Drawbridge)", x: 34, z: -55,
+    q: "Jika seseorang pesakit tidak mampu berdiri tetapi masih mampu duduk, bagaimanakah cara duduk yang paling afdal ketika solat?",
+    opts: [
+      "Duduk berlunjur kaki menghadap kiblat",
+      "Duduk Iftirash (duduk di atas buku lali kaki kiri seperti tahiyat awal)",
+      "Duduk mencangkung di atas kerusi",
+      "Duduk bersandar penuh tanpa rukuk"
+    ],
+    ans: 1,
+    exp: "Duduk secara Iftirash adalah yang paling afdal bagi pesakit yang solat duduk, namun duduk bersila atau di atas kerusi juga sah jika tidak mampu."
+  },
+  {
+    id: 3, zone: "Hospital Penyembuhan (Lobi Utama)", x: -68, z: -38,
+    q: "Bagaimanakah cara melakukan rukuk dan sujud bagi pesakit yang solat dalam keadaan duduk di atas lantai atau kerusi?",
+    opts: [
+      "Tidak perlu menundukkan kepala langsung",
+      "Menundukkan kepala/badan sedikit untuk rukuk, dan tunduk lebih rendah untuk sujud",
+      "Mengangkat kedua-dua tangan sebagai ganti sujud",
+      "Membaca tasbih sahaja tanpa sebarang pergerakan"
+    ],
+    ans: 1,
+    exp: "Pesakit hendaklah membongkokkan badan/kepala sekadar termampu untuk rukuk, dan membongkok lebih rendah daripada rukuk ketika sujud."
+  },
+  {
+    id: 4, zone: "Hospital Penyembuhan (Wad Rawatan)", x: -82, z: 18,
+    q: "Sekiranya pesakit tidak mampu duduk langsung, apakah kedudukan berbaring yang paling utama (afdal) untuk menunaikan solat?",
+    opts: [
+      "Berbaring meniarap menghadap lantai",
+      "Berbaring mengiring di atas rusuk kanan dengan muka dan dada menghadap kiblat",
+      "Berbaring mengiring di atas rusuk kiri membelakangi kiblat",
+      "Berbaring melentang dengan kaki diangkat"
+    ],
+    ans: 1,
+    exp: "Jika tidak mampu duduk, pesakit hendaklah berbaring mengiring di atas rusuk kanan sambil menghadapkan muka dan dada ke arah kiblat."
+  },
+  {
+    id: 5, zone: "Jambatan Angkat Terengganu", x: 0, z: 32,
+    q: "Apabila pesakit tidak mampu berbaring mengiring, bagaimanakah kaedah solat secara berbaring melentang?",
+    opts: [
+      "Kepala menghadap kiblat dan kaki ke arah bertentangan",
+      "Tapak kaki dan muka dihalakan ke arah kiblat dengan kepala ditinggikan sedikit menggunakan bantal",
+      "Solat ditangguhkan sehingga pesakit sembuh sepenuhnya",
+      "Berbaring mengikut arah katil tanpa perlu menghadap kiblat"
+    ],
+    ans: 1,
+    exp: "Dalam keadaan melentang, tapak kaki diarahkan ke kiblat dan kepala ditinggikan sedikit dengan bantal supaya wajah turut menghadap kiblat."
+  },
+  {
+    id: 6, zone: "Perkampungan Islam (Masjid Kristal)", x: 74, z: -18,
+    q: "Pesakit yang lumpuh seluruh anggota badan tetapi masih sedar dan berakal hendaklah menunaikan solat menggunakan...",
+    opts: [
+      "Isyarat kelopak mata atau pergerakan kepala mengikut kadar kemampuan",
+      "Wakil orang lain untuk bersolat bagi pihaknya",
+      "Tidak wajib solat kerana tiada pergerakan fizikal",
+      "Fidyah beras secupak bagi setiap waktu solat"
+    ],
+    ans: 0,
+    exp: "Selagi akal masih waras, kewajipan solat tidak gugur. Pesakit hendaklah berisyarat dengan kepala atau kelopak mata untuk rukun fi'li."
+  },
+  {
+    id: 7, zone: "Perkampungan Islam (Laman Tamadun)", x: 78, z: 44,
+    q: "Apakah langkah terakhir dalam tertib solat orang sakit jika kelopak mata juga tidak mampu digerakkan?",
+    opts: [
+      "Solat digugurkan serta-merta",
+      "Menjalankan rukun solat secara lintasan di dalam hati (qalbi) selagi akal masih sedar",
+      "Menunggu sehingga boleh bercakap semula",
+      "Mengqada semua solat selepas keluar hospital"
+    ],
+    ans: 1,
+    exp: "Jika tiada sebarang anggota yang mampu bergerak, pesakit tetap wajib bersolat dengan menggerakkan rukun solat di dalam hati selagi berakal."
+  },
+  {
+    id: 8, zone: "Hutan Kristal (Laluan Pesisir)", x: -56, z: 74,
+    q: "Pesakit yang tidak boleh menggunakan air kerana bimbang penyakit bertambah teruk atau melambatkan sembuh diharuskan bersuci dengan...",
+    opts: [
+      "Menyapu air mawar pada muka",
+      "Bertayammum menggunakan debu tanah yang suci",
+      "Solat tanpa bersuci walaupun ada debu tanah",
+      "Mandi wap sahaja sebelum solat"
+    ],
+    ans: 1,
+    exp: "Tayammum adalah rukhsah bersuci menggunakan debu tanah suci pada muka dan kedua-dua tangan apabila penggunaan air memudaratkan kesihatan."
+  },
+  {
+    id: 9, zone: "Hutan Kristal (Taman Refleksi)", x: 46, z: 78,
+    q: "Apakah yang dimaksudkan dengan 'Rukhsah' dalam ibadah solat ketika sakit?",
+    opts: [
+      "Keringanan hukum syarak yang diberikan Allah SWT kepada mukallaf ketika wujud keuzuran atau kesukaran",
+      "Kebenaran meninggalkan solat fardu tanpa sebab",
+      "Hukuman tambahan bagi orang yang cuai",
+      "Cara menggabungkan solat sunat dengan solat fardu"
+    ],
+    ans: 0,
+    exp: "Rukhsah bermaksud kelonggaran atau keringanan hukum yang disyariatkan bagi memudahkan umat Islam melaksanakan ibadah ketika uzur/sakit."
+  },
+  {
+    id: 10, zone: "Markas Misi Akhir (Menara Ilmu)", x: 0, z: 102,
+    q: "Menurut pandangan muktamad dan fatwa semasa, bolehkah pesakit yang mengalami kesukaran berat menghimpunkan (Jamak) solat Zohor dengan Asar atau Maghrib dengan Isyak?",
+    opts: [
+      "Boleh (Jamak Tamam tanpa Qasar) bagi mengelakkan kesukaran melampau semasa rawatan",
+      "Boleh Jamak beserta Qasar (memendekkan rakaat) di rumah sendiri",
+      "Tidak dibenarkan langsung kecuali ketika musafir sahaja",
+      "Hanya dibenarkan pada hari Jumaat sahaja"
+    ],
+    ans: 0,
+    exp: "Pesakit yang menghadapi masyaqqah (kesukaran berat) dibenarkan melakukan Solat Jamak (secara Tamam/penuh rakaat, bukan Qasar) untuk kemudahan rawatan."
+  }
+];
+
+// ==================== 2. SYNTHESIZED WEB AUDIO ENGINE ====================
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.bgmTimer = null;
+    this.stepTimer = 0;
+  }
+  init() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    this.startBGM();
+  }
+  toggle() {
+    this.enabled = !this.enabled;
+    return this.enabled;
+  }
+  playTone(freq, type, dur, vol = 0.12, slideTo = null) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  }
+  playStep(sprint) {
+    if (!this.enabled || !this.ctx) return;
+    this.playTone(sprint ? 115 : 90, 'triangle', 0.06, 0.05, 45);
+  }
+  playCrystal() {
+    this.playTone(523.25, 'sine', 0.25, 0.14);
+    setTimeout(() => this.playTone(659.25, 'sine', 0.25, 0.14), 80);
+    setTimeout(() => this.playTone(783.99, 'sine', 0.35, 0.16), 160);
+  }
+  playCorrect() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      setTimeout(() => this.playTone(f, 'triangle', 0.3, 0.15), i * 95);
+    });
+  }
+  playWrong() {
+    this.playTone(220, 'sawtooth', 0.28, 0.13, 140);
+    setTimeout(() => this.playTone(165, 'sawtooth', 0.35, 0.13, 110), 180);
+  }
+  playBoost() {
+    this.playTone(330, 'sine', 0.35, 0.14, 880);
+  }
+  playVictory() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5];
+    notes.forEach((n, i) => setTimeout(() => this.playTone(n, 'triangle', 0.4, 0.18), i * 140));
+  }
+  startBGM() {
+    if (this.bgmTimer) return;
+    // Hijaz / Cinematic atmospheric pad notes
+    const scale = [146.83, 155.56, 185.00, 196.00, 220.00, 233.08, 277.18, 293.66];
+    let idx = 0;
+    this.bgmTimer = setInterval(() => {
+      if (!this.enabled || !this.ctx || gameState.paused) return;
+      const note = scale[idx % scale.length];
+      this.playTone(note, 'sine', 1.6, 0.035);
+      if (idx % 2 === 0) this.playTone(73.42, 'triangle', 1.8, 0.03);
+      idx++;
+    }, 1500);
+  }
+}
+const sound = new SoundEngine();
+
+// ==================== 3. THREE.JS SCENE & DARK TERENGGANU WORLD ====================
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x060911);
+scene.fog = new THREE.FogExp2(0x060911, 0.0072);
+
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 420);
+
+// Cinematic Dusk/Night Lighting
+const hemiLight = new THREE.HemisphereLight(0x3b4d71, 0x090c14, 0.85);
+scene.add(hemiLight);
+
+const dirLight = new THREE.DirectionalLight(0xfde68a, 1.35);
+dirLight.position.set(65, 110, 45);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 2048;
+dirLight.shadow.mapSize.height = 2048;
+dirLight.shadow.camera.near = 10;
+dirLight.shadow.camera.far = 280;
+const d = 135;
+dirLight.shadow.camera.left = -d;
+dirLight.shadow.camera.right = d;
+dirLight.shadow.camera.top = d;
+dirLight.shadow.camera.bottom = -d;
+scene.add(dirLight);
+
+// Ground Island (Dark Obsidian/Emerald Terrain)
+const groundGeo = new THREE.PlaneGeometry(320, 320);
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x0b1019, roughness: 0.9, metalness: 0.1 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Surrounding Terengganu Sea / River Water
+const waterGeo = new THREE.PlaneGeometry(900, 900);
+const waterMat = new THREE.MeshStandardMaterial({ color: 0x030712, roughness: 0.25, metalness: 0.85 });
+const water = new THREE.Mesh(waterGeo, waterMat);
+water.rotation.x = -Math.PI / 2;
+water.position.y = -0.35;
+scene.add(water);
+
+// ==================== 4. EXTENSIVE ROAD NETWORK ("BANYAK JALAN RAYA") ====================
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x131720, roughness: 0.65, metalness: 0.15 });
+const stripeMat = new THREE.MeshBasicMaterial({ color: 0xeab308 });
+const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0x64748b });
+const colliders = []; // {minX, maxX, minZ, maxZ}
+
+function createHighway(x1, z1, x2, z2, width = 10) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  const angle = Math.atan2(dx, dz);
+  const cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
+
+  const group = new THREE.Group();
+  group.position.set(cx, 0.03, cz);
+  group.rotation.y = angle;
+
+  // Black Asphalt
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(width, len), roadMat);
+  road.rotation.x = -Math.PI / 2;
+  road.receiveShadow = true;
+  group.add(road);
+
+  // Side white lines
+  [-width / 2 + 0.35, width / 2 - 0.35].forEach(offset => {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.18, len), whiteLineMat);
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(offset, 0.01, 0);
+    group.add(line);
+  });
+
+  // Dashed gold center line
+  const dashCount = Math.floor(len / 5);
+  for (let i = 0; i < dashCount; i++) {
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 2.2), stripeMat);
+    dash.rotation.x = -Math.PI / 2;
+    dash.position.set(0, 0.015, -len / 2 + i * 5 + 2.5);
+    group.add(dash);
+  }
+
+  // Street Lamps along highway
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.2 });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+  const lampCount = Math.floor(len / 24);
+  for (let i = 1; i < lampCount; i++) {
+    const lz = -len / 2 + i * 24;
+    const side = i % 2 === 0 ? 1 : -1;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 5.2, 6), poleMat);
+    pole.position.set(side * (width / 2 + 0.5), 2.6, lz);
+    group.add(pole);
+
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.1), poleMat);
+    arm.position.set(side * (width / 2 - 0.1), 5.15, lz);
+    group.add(arm);
+
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.22), bulbMat);
+    bulb.position.set(side * (width / 2 - 0.65), 5.08, lz);
+    group.add(bulb);
+  }
+
+  scene.add(group);
+}
+
+// Multi-avenue Terengganu Grid & Ring Highways
+createHighway(0, -110, 0, 115, 12);     // Central North-South Boulevard
+createHighway(-105, -38, 105, -38, 10); // Northern Highway (Hospital <-> Village)
+createHighway(-105, 18, 105, 18, 10);   // Mid Highway
+createHighway(-105, 76, 105, 76, 10);   // Southern Coastal Highway
+createHighway(-68, -95, -68, 95, 9);    // West Hospital Avenue
+createHighway(74, -95, 74, 95, 9);      // East Masjid Kristal Avenue
+createHighway(-105, -95, 105, -95, 9);  // Perimeter North
+createHighway(-105, 110, 105, 110, 10); // Perimeter South
+
+// ==================== 5. TERENGGANU LANDMARKS & BUILDINGS ====================
+const darkWallMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.6 });
+const glassGoldMat = new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0x78350f, emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.9 });
+const crystalMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5, roughness: 0.1, metalness: 0.9 });
+
+function addBuilding(x, z, w, h, d, mat = darkWallMat, addCollider = true) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, h / 2, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  if (addCollider) {
+    colliders.push({ minX: x - w / 2 - 0.6, maxX: x + w / 2 + 0.6, minZ: z - d / 2 - 0.6, maxZ: z + d / 2 + 0.6 });
+  }
+  return mesh;
+}
+
+// 1. JAMBATAN ANGKAT TERENGGANU (Iconic Twin Towers Drawbridge)
+function buildDrawbridge(x, z) {
+  [-9.5, 9.5].forEach(offset => {
+    addBuilding(x + offset, z, 4.5, 24, 5.5, darkWallMat);
+    addBuilding(x + offset, z, 3.6, 26, 4.2, glassGoldMat, false);
+  });
+  // Skybridge connecting towers
+  const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(22, 2.2, 4.5), glassGoldMat);
+  bridgeDeck.position.set(x, 19, z);
+  scene.add(bridgeDeck);
+}
+buildDrawbridge(0, 26);
+
+// 2. MASJID KRISTAL (Islamic Learning Village)
+function buildMasjidKristal(x, z) {
+  addBuilding(x, z, 18, 7, 18, darkWallMat);
+  const mainDome = new THREE.Mesh(new THREE.SphereGeometry(6.5, 24, 16), crystalMat);
+  mainDome.position.set(x, 9.5, z);
+  scene.add(mainDome);
+
+  // 4 Minarets
+  [[-9, -9], [9, -9], [-9, 9], [9, 9]].forEach(([dx, dz]) => {
+    const min = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.0, 20, 12), crystalMat);
+    min.position.set(x + dx, 10, z + dz);
+    scene.add(min);
+  });
+}
+buildMasjidKristal(88, -14);
+
+// 3. HOSPITAL PENYEMBUHAN (Healing Hospital)
+addBuilding(-86, -24, 18, 14, 14, darkWallMat);
+const crossV = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.5, 0.4), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+crossV.position.set(-76.8, 10, -24);
+scene.add(crossV);
+const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.2, 4.5), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+crossH.position.set(-76.8, 10, -24);
+scene.add(crossH);
+
+// 4. BANDAR ILMU & FINAL HQ TOWERS
+addBuilding(-18, -56, 12, 22, 12, darkWallMat);
+addBuilding(18, -56, 12, 28, 12, darkWallMat);
+addBuilding(0, 106, 16, 26, 10, glassGoldMat); // Final HQ Tower
+
+// Palm Trees (Pokok Kurma / Kelapa Terengganu)
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.9 });
+const leafMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.7 });
+function addPalmTree(x, z) {
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 6.5, 7), trunkMat);
+  trunk.position.set(x, 3.25, z);
+  trunk.castShadow = true;
+  scene.add(trunk);
+  for (let i = 0; i < 6; i++) {
+    const frond = new THREE.Mesh(new THREE.ConeGeometry(1.4, 3.4, 5), leafMat);
+    frond.position.set(x, 6.4, z);
+    frond.rotation.z = Math.PI / 2.6;
+    frond.rotation.y = (i * Math.PI) / 3;
+    scene.add(frond);
+  }
+}
+[
+  [-12, -12], [12, -12], [-12, 10], [12, 10], [-25, -28], [25, -28],
+  [-48, -50], [-48, 35], [48, -50], [48, 35], [-38, 66], [38, 66],
+  [-86, 55], [86, 62], [-22, 92], [22, 92]
+].forEach(([px, pz]) => addPalmTree(px, pz));
+
+// ==================== 6. ARTICULATED MUSLIM EXPLORER (BAJU HITAM HENSEM) ====================
+const player = new THREE.Group();
+player.position.set(0, 0, -45); // Designated landing area
+scene.add(player);
+
+const blackClothMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.45, metalness: 0.25 });
+const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25, metalness: 0.85 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xd69e72, roughness: 0.55 });
+const hairMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.7 });
+const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+
+// Torso (Modern Fitted Black Kurta / Jubah Top)
+const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.05, 0.42), blackClothMat);
+torso.position.y = 1.38;
+torso.castShadow = true;
+player.add(torso);
+
+// Gold Placket & Collar Trim
+const goldPlacket = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 0.44), goldTrimMat);
+goldPlacket.position.y = 1.62;
+player.add(goldPlacket);
+
+// Lower Kurta Tunic Skirt
+const tunic = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.42, 0.45), blackClothMat);
+tunic.position.y = 0.78;
+tunic.castShadow = true;
+player.add(tunic);
+
+// Head & Handsome Styled Hair / Kopiah Moden
+const headGroup = new THREE.Group();
+headGroup.position.y = 2.16;
+player.add(headGroup);
+
+const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.46), skinMat);
+headMesh.castShadow = true;
+headGroup.add(headMesh);
+
+// Stylish Dark Hair / Modern Black Songkok-Cap Accent
+const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.18, 0.5), hairMat);
+hairTop.position.y = 0.24;
+headGroup.add(hairTop);
+
+// Eyes (Facing -Z forward)
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.04), eyeMat);
+eyeL.position.set(-0.11, 0.04, -0.23);
+const eyeR = eyeL.clone();
+eyeR.position.x = 0.11;
+headGroup.add(eyeL, eyeR);
+
+// Arms
+function createLimb(w, h, d, mat, yOffset) {
+  const pivot = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.y = yOffset;
+  mesh.castShadow = true;
+  pivot.add(mesh);
+  return pivot;
+}
+const leftArm = createLimb(0.24, 0.85, 0.24, blackClothMat, -0.36);
+leftArm.position.set(-0.52, 1.82, 0);
+const rightArm = createLimb(0.24, 0.85, 0.24, blackClothMat, -0.36);
+rightArm.position.set(0.52, 1.82, 0);
+player.add(leftArm, rightArm);
+
+// Legs + Modern Sneakers
+const leftLeg = createLimb(0.28, 0.85, 0.28, blackClothMat, -0.4);
+leftLeg.position.set(-0.21, 0.85, 0);
+const rightLeg = createLimb(0.28, 0.85, 0.28, blackClothMat, -0.4);
+rightLeg.position.set(0.21, 0.85, 0);
+
+const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.42), shoeMat);
+shoeL.position.set(0, -0.82, -0.06);
+leftLeg.add(shoeL);
+
+const shoeR = shoeL.clone();
+rightLeg.add(shoeR);
+player.add(leftLeg, rightLeg);
+
+// ==================== 7. 10 GLOWING FIQH CRYSTALS & BOOST PICKUPS ====================
+const crystalObjects = [];
+const crystalGeo = new THREE.OctahedronGeometry(0.95, 0);
+
+FIQH_MISSIONS.forEach((m, index) => {
+  const group = new THREE.Group();
+  group.position.set(m.x, 1.6, m.z);
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xfde047, emissive: 0xeab308, emissiveIntensity: 0.85,
+    roughness: 0.15, metalness: 0.8
+  });
+  const mesh = new THREE.Mesh(crystalGeo, mat);
+  group.add(mesh);
+
+  // Beacon Ring on Asphalt
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.3, 1.65, 24),
+    new THREE.MeshBasicMaterial({ color: 0xeab308, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = -1.52;
+  group.add(ring);
+
+  scene.add(group);
+  crystalObjects.push({ mission: m, group, mesh, ring, completed: false, index });
+});
+
+// Road Collectibles (Speed & Jump Boosts)
+const boosts = [];
+const boostCoords = [
+  { x: 0, z: -8, type: 'speed' },
+  { x: -35, z: -38, type: 'jump' },
+  { x: 35, z: -38, type: 'speed' },
+  { x: -68, z: -8, type: 'speed' },
+  { x: 74, z: 12, type: 'jump' },
+  { x: 0, z: 68, type: 'speed' }
+];
+boostCoords.forEach(b => {
+  const color = b.type === 'speed' ? 0x38bdf8 : 0x22c55e;
+  const mesh = new THREE.Mesh(
+    new THREE.TorusGeometry(0.65, 0.18, 10, 20),
+    new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.8 })
+  );
+  mesh.position.set(b.x, 1.2, b.z);
+  scene.add(mesh);
+  boosts.push({ ...b, mesh, active: true });
+});
+
+// Optional Shrinking Challenge Zone Ring
+const zoneRingGeo = new THREE.RingGeometry(138, 140, 64);
+const zoneRingMat = new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+const zoneRing = new THREE.Mesh(zoneRingGeo, zoneRingMat);
+zoneRing.rotation.x = -Math.PI / 2;
+zoneRing.position.set(0, 0.12, 102); // Shrinks gently toward Final Mission HQ
+scene.add(zoneRing);
+
+// ==================== 8. GAME STATE, CONTROLS & CAMERA ====================
+const gameState = {
+  started: false,
+  paused: false,
+  score: 0,
+  completedCount: 0,
+  timeLeft: 480, // 8 minutes
+  useZone: true,
+  zoneRadius: 145,
+  speedBoostUntil: 0,
+  jumpBoostUntil: 0,
+  activeCrystal: null
+};
+
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyE' && gameState.activeCrystal && !gameState.paused) {
+    openQuiz(gameState.activeCrystal);
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// Virtual Joystick
+const joyZone = document.getElementById('joystick-zone');
+const joyKnob = document.getElementById('joystick-knob');
+let joyVec = { x: 0, y: 0 };
+let joyTouchId = null;
+
+joyZone.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  joyTouchId = t.identifier;
+  updateJoystick(t.clientX, t.clientY);
+}, { passive: false });
+
+joyZone.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (let t of e.changedTouches) {
+    if (t.identifier === joyTouchId) updateJoystick(t.clientX, t.clientY);
+  }
+}, { passive: false });
+
+function resetJoystick() {
+  joyTouchId = null;
+  joyVec = { x: 0, y: 0 };
+  joyKnob.style.transform = 'translate(0px, 0px)';
+}
+joyZone.addEventListener('touchend', e => {
+  for (let t of e.changedTouches) if (t.identifier === joyTouchId) resetJoystick();
+});
+joyZone.addEventListener('touchcancel', resetJoystick);
+
+function updateJoystick(cx, cy) {
+  const rect = joyZone.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  const maxR = rect.width / 2 - 20;
+  let dx = cx - centerX, dy = cy - centerY;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  joyVec.x = dx / maxR;
+  joyVec.y = dy / maxR;
+}
+
+// Mobile Action Buttons
+let mobileSprint = false;
+const btnSprint = document.getElementById('btn-sprint');
+btnSprint.addEventListener('touchstart', e => { e.preventDefault(); mobileSprint = true; btnSprint.classList.add('active'); });
+btnSprint.addEventListener('touchend', () => { mobileSprint = false; btnSprint.classList.remove('active'); });
+btnSprint.addEventListener('mousedown', () => { mobileSprint = true; });
+btnSprint.addEventListener('mouseup', () => { mobileSprint = false; });
+
+let playerVelY = 0;
+let isGrounded = true;
+function triggerJump() {
+  if (isGrounded && !gameState.paused) {
+    const jumpPower = performance.now() < gameState.jumpBoostUntil ? 13.5 : 9.2;
+    playerVelY = jumpPower;
+    isGrounded = false;
+  }
+}
+document.getElementById('btn-jump').addEventListener('touchstart', e => { e.preventDefault(); triggerJump(); });
+document.getElementById('btn-jump').addEventListener('mousedown', triggerJump);
+
+document.getElementById('btn-interact').addEventListener('click', () => {
+  if (gameState.activeCrystal && !gameState.paused) openQuiz(gameState.activeCrystal);
+});
+
+// Camera Drag Orbit
+let camYaw = 0;
+let camPitch = 0.32;
+let isDraggingCam = false;
+let lastPointer = { x: 0, y: 0 };
+
+canvas.addEventListener('mousedown', e => { isDraggingCam = true; lastPointer = { x: e.clientX, y: e.clientY }; });
+window.addEventListener('mousemove', e => {
+  if (!isDraggingCam) return;
+  camYaw -= (e.clientX - lastPointer.x) * 0.0065;
+  camPitch = Math.max(0.12, Math.min(0.85, camPitch + (e.clientY - lastPointer.y) * 0.005));
+  lastPointer = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('mouseup', () => { isDraggingCam = false; });
+
+let camTouchId = null;
+canvas.addEventListener('touchstart', e => {
+  for (let t of e.changedTouches) {
+    if (camTouchId === null) {
+      camTouchId = t.identifier;
+      lastPointer = { x: t.clientX, y: t.clientY };
+    }
+  }
+});
+canvas.addEventListener('touchmove', e => {
+  for (let t of e.changedTouches) {
+    if (t.identifier === camTouchId) {
+      camYaw -= (t.clientX - lastPointer.x) * 0.008;
+      camPitch = Math.max(0.12, Math.min(0.85, camPitch + (t.clientY - lastPointer.y) * 0.006));
+      lastPointer = { x: t.clientX, y: t.clientY };
+    }
+  }
+});
+canvas.addEventListener('touchend', e => {
+  for (let t of e.changedTouches) if (t.identifier === camTouchId) camTouchId = null;
+});
+
+// ==================== 9. UI & QUIZ LOGIC ====================
+function showBanner(title, sub) {
+  const b = document.getElementById('mission-banner');
+  document.getElementById('banner-title').textContent = title;
+  document.getElementById('banner-sub').textContent = sub;
+  b.style.opacity = '1';
+  clearTimeout(b._t);
+  b._t = setTimeout(() => { b.style.opacity = '0'; }, 3800);
+}
+
+function openQuiz(crystalObj) {
+  gameState.paused = true;
+  sound.playCrystal();
+  const m = crystalObj.mission;
+  document.getElementById('q-location').textContent = 'LOKASI: ' + m.zone.toUpperCase();
+  document.getElementById('q-number').textContent = `KRISTAL ${gameState.completedCount + 1} / 10`;
+  document.getElementById('q-question').textContent = m.q;
+
+  const optsDiv = document.getElementById('q-options');
+  optsDiv.innerHTML = '';
+  const fb = document.getElementById('q-feedback');
+  const contBtn = document.getElementById('q-continue');
+  fb.style.display = 'none';
+  contBtn.style.display = 'none';
+
+  m.opts.forEach((optText, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'q-opt';
+    btn.textContent = `${String.fromCharCode(65 + idx)}. ${optText}`;
+    btn.onclick = () => {
+      document.querySelectorAll('.q-opt').forEach(b => b.disabled = true);
+      if (idx === m.ans) {
+        btn.classList.add('correct');
+        gameState.score++;
+        sound.playCorrect();
+        fb.innerHTML = `<strong style="color:#4ade80;">TEPAT! (+1 Markah)</strong><br>${m.exp}`;
+      } else {
+        btn.classList.add('wrong');
+        optsDiv.children[m.ans].classList.add('correct');
+        sound.playWrong();
+        fb.innerHTML = `<strong style="color:#f87171;">KURANG TEPAT (0 Markah)</strong><br>${m.exp}`;
+      }
+      crystalObj.completed = true;
+      crystalObj.group.visible = false;
+      gameState.completedCount++;
+      document.getElementById('score-val').textContent = gameState.score;
+      document.getElementById('crystal-val').textContent = gameState.completedCount;
+      fb.style.display = 'block';
+      contBtn.style.display = 'block';
+    };
+    optsDiv.appendChild(btn);
+  });
+
+  document.getElementById('quiz-overlay').style.display = 'flex';
+}
+
+document.getElementById('q-continue').onclick = () => {
+  document.getElementById('quiz-overlay').style.display = 'none';
+  gameState.paused = false;
+  if (gameState.completedCount >= 10) {
+    finishGame();
+  } else {
+    showBanner('KRISTAL BERJAYA DIAKTIFKAN', `Baki ${10 - gameState.completedCount} Kristal Fiqh di sekitar peta Terengganu.`);
+  }
+};
+
+function finishGame() {
+  gameState.paused = true;
+  sound.playVictory();
+  document.getElementById('final-score').textContent = `${gameState.score}/10`;
+  let rank = 'PENCARI ILMU MUDA';
+  let desc = 'Teruskan mengulangkaji bab rukhsah solat ketika sakit agar ibadah sentiasa sempurna.';
+  if (gameState.score >= 9) {
+    rank = 'GRAND MASTER FIQH TERENGGANU';
+    desc = 'Cemerlang! Anda menguasai sepenuhnya kaifiat solat ketika sakit dari berdiri, duduk, baring hingga isyarat hati.';
+  } else if (gameState.score >= 6) {
+    rank = 'PENGEMBARA ILMU CEMERLANG';
+    desc = 'Tahniah! Kefahaman anda mengenai rukhsah solat ketika uzur berada pada tahap yang sangat baik.';
+  }
+  document.getElementById('final-rank').textContent = rank;
+  document.getElementById('final-desc').textContent = desc;
+  document.getElementById('end-overlay').style.display = 'flex';
+}
+
+// ==================== 10. RADAR MINIMAP RENDERER ====================
+const miniCanvas = document.getElementById('minimap');
+const mCtx = miniCanvas.getContext('2d');
+
+function drawMinimap() {
+  const w = miniCanvas.width, h = miniCanvas.height;
+  const cx = w / 2, cy = h / 2;
+  const scale = 0.55;
+
+  mCtx.clearRect(0, 0, w, h);
+  mCtx.fillStyle = '#070b14';
+  mCtx.fillRect(0, 0, w, h);
+
+  // Roads preview
+  mCtx.strokeStyle = '#334155';
+  mCtx.lineWidth = 3;
+  mCtx.beginPath();
+  mCtx.moveTo(cx - player.position.x * scale, 0);
+  mCtx.lineTo(cx - player.position.x * scale, h);
+  mCtx.moveTo(0, cy - player.position.z * scale);
+  mCtx.lineTo(w, cy - player.position.z * scale);
+  mCtx.stroke();
+
+  // Shrinking Zone Circle
+  if (gameState.useZone) {
+    mCtx.strokeStyle = 'rgba(239, 68, 68, 0.8)';
+    mCtx.lineWidth = 1.5;
+    mCtx.beginPath();
+    mCtx.arc(
+      cx + (0 - player.position.x) * scale,
+      cy + (102 - player.position.z) * scale,
+      gameState.zoneRadius * scale, 0, Math.PI * 2
+    );
+    mCtx.stroke();
+  }
+
+  // Uncollected Crystals
+  crystalObjects.forEach(c => {
+    if (c.completed) return;
+    const dx = (c.mission.x - player.position.x) * scale;
+    const dz = (c.mission.z - player.position.z) * scale;
+    if (Math.hypot(dx, dz) < cx - 6) {
+      mCtx.fillStyle = '#fde047';
+      mCtx.beginPath();
+      mCtx.arc(cx + dx, cy + dz, 3.5, 0, Math.PI * 2);
+      mCtx.fill();
+    }
+  });
+
+  // Player Arrow
+  mCtx.save();
+  mCtx.translate(cx, cy);
+  mCtx.rotate(-player.rotation.y);
+  mCtx.fillStyle = '#38bdf8';
+  mCtx.beginPath();
+  mCtx.moveTo(0, -6);
+  mCtx.lineTo(4.5, 5);
+  mCtx.lineTo(0, 2.5);
+  mCtx.lineTo(-4.5, 5);
+  mCtx.closePath();
+  mCtx.fill();
+  mCtx.restore();
+}
+
+// ==================== 11. MAIN GAME LOOP ====================
+let lastTime = performance.now();
+let animClock = 0;
+
+function updateZoneLabel(x, z) {
+  let label = 'Lebuh Raya Terengganu';
+  if (z < -20 && Math.abs(x) < 48) label = 'Bandar Ilmu (Kuala Terengganu)';
+  else if (x <= -48 && z < 45) label = 'Hospital Penyembuhan';
+  else if (x >= 48 && z < 55) label = 'Perkampungan Islam (Masjid Kristal)';
+  else if (z >= 55 && Math.abs(x) > 25) label = 'Hutan Kristal Pesisir';
+  else if (z >= 85 && Math.abs(x) <= 25) label = 'Markas Misi Akhir';
+  document.getElementById('zone-badge').textContent = 'Zon: ' + label;
+}
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  if (!gameState.started || gameState.paused) {
+    renderer.render(scene, camera);
+    return;
+  }
+
+  // Countdown & Shrinking Challenge Zone
+  gameState.timeLeft -= dt;
+  if (gameState.timeLeft <= 0) {
+    gameState.timeLeft = 0;
+    finishGame();
+  }
+  const mins = String(Math.floor(gameState.timeLeft / 60)).padStart(2, '0');
+  const secs = String(Math.floor(gameState.timeLeft % 60)).padStart(2, '0');
+  document.getElementById('timer-text').textContent = `${mins}:${secs}`;
+
+  if (gameState.useZone && gameState.zoneRadius > 32) {
+    gameState.zoneRadius -= dt * 0.24;
+    const s = gameState.zoneRadius / 139;
+    zoneRing.scale.set(s, s, 1);
+    const distToHQ = Math.hypot(player.position.x - 0, player.position.z - 102);
+    document.getElementById('zone-warning').style.display = distToHQ > gameState.zoneRadius ? 'block' : 'none';
+  }
+
+  // Movement Input
+  let moveX = joyVec.x;
+  let moveZ = joyVec.y;
+  if (keys['KeyW'] || keys['ArrowUp']) moveZ -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+  if (keys['Space']) triggerJump();
+
+  const inputLen = Math.hypot(moveX, moveZ);
+  const isSprinting = keys['ShiftLeft'] || keys['ShiftRight'] || mobileSprint;
+  const hasSpeedBoost = now < gameState.speedBoostUntil;
+  const hasJumpBoost = now < gameState.jumpBoostUntil;
+
+  document.getElementById('pill-speed').style.display = hasSpeedBoost ? 'block' : 'none';
+  document.getElementById('pill-jump').style.display = hasJumpBoost ? 'block' : 'none';
+
+  if (inputLen > 0.05) {
+    const nx = moveX / Math.max(1, inputLen);
+    const nz = moveZ / Math.max(1, inputLen);
+
+    // Camera-relative movement direction
+    const forward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+    const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+    const moveDir = new THREE.Vector3()
+      .addScaledVector(forward, -nz)
+      .addScaledVector(right, nx)
+      .normalize();
+
+    let speed = isSprinting ? 14.5 : 8.5;
+    if (hasSpeedBoost) speed *= 1.45;
+
+    const nextX = Math.max(-115, Math.min(115, player.position.x + moveDir.x * speed * dt));
+    const nextZ = Math.max(-115, Math.min(118, player.position.z + moveDir.z * speed * dt));
+
+    // Simple AABB Collision Check
+    let blockedX = false, blockedZ = false;
+    for (const c of colliders) {
+      if (nextX > c.minX && nextX < c.maxX && player.position.z > c.minZ && player.position.z < c.maxZ) blockedX = true;
+      if (player.position.x > c.minX && player.position.x < c.maxX && nextZ > c.minZ && nextZ < c.maxZ) blockedZ = true;
+    }
+    if (!blockedX) player.position.x = nextX;
+    if (!blockedZ) player.position.z = nextZ;
+
+    // Smooth character rotation
+    const targetAngle = Math.atan2(-moveDir.x, -moveDir.z);
+    let diff = targetAngle - player.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    player.rotation.y += diff * Math.min(1, dt * 12);
+
+    // Limb Run/Walk Animation
+    animClock += dt * (isSprinting ? 14 : 9);
+    const swing = Math.sin(animClock) * (isSprinting ? 0.78 : 0.48);
+    leftLeg.rotation.x = swing;
+    rightLeg.rotation.x = -swing;
+    leftArm.rotation.x = -swing * 0.85;
+    rightArm.rotation.x = swing * 0.85;
+
+    sound.stepTimer += dt * (isSprinting ? 1.6 : 1.0);
+    if (sound.stepTimer > 0.42) {
+      sound.stepTimer = 0;
+      if (isGrounded) sound.playStep(isSprinting);
+    }
+  } else {
+    // Idle breathing pose
+    animClock += dt * 2.5;
+    leftLeg.rotation.x *= 0.85;
+    rightLeg.rotation.x *= 0.85;
+    leftArm.rotation.x = Math.sin(animClock) * 0.04;
+    rightArm.rotation.x = -Math.sin(animClock) * 0.04;
+  }
+
+  // Gravity & Jump Physics
+  player.position.y += playerVelY * dt;
+  if (player.position.y > 0) {
+    playerVelY -= 24 * dt;
+    isGrounded = false;
+  } else {
+    player.position.y = 0;
+    playerVelY = 0;
+    isGrounded = true;
+  }
+
+  updateZoneLabel(player.position.x, player.position.z);
+
+  // Animate & Check Crystals
+  let nearestCrystal = null;
+  crystalObjects.forEach(c => {
+    if (c.completed) return;
+    c.mesh.rotation.y += dt * 1.8;
+    c.mesh.position.y = Math.sin(now * 0.004 + c.index) * 0.25;
+    const dist = Math.hypot(player.position.x - c.mission.x, player.position.z - c.mission.z);
+    if (dist < 3.4) nearestCrystal = c;
+  });
+
+  gameState.activeCrystal = nearestCrystal;
+  document.getElementById('btn-interact').style.display = nearestCrystal ? 'flex' : 'none';
+
+  // Animate & Collect Boosts
+  boosts.forEach(b => {
+    if (!b.active) return;
+    b.mesh.rotation.y += dt * 2.5;
+    if (Math.hypot(player.position.x - b.x, player.position.z - b.z) < 2.2) {
+      b.active = false;
+      b.mesh.visible = false;
+      sound.playBoost();
+      if (b.type === 'speed') {
+        gameState.speedBoostUntil = now + 12000;
+        showBanner('PEK KELAJUAN DIAKTIFKAN', 'Kelajuan larian meningkat selama 12 saat!');
+      } else {
+        gameState.jumpBoostUntil = now + 12000;
+        showBanner('PEK LOMPATAN TINGGI', 'Kuasa lompatan meningkat selama 12 saat!');
+      }
+    }
+  });
+
+  // Free-Fire Style Third-Person Shoulder Camera
+  const camDist = 6.8;
+  const camHeight = 2.7 + Math.sin(camPitch) * 3.2;
+  const shoulderOffsetX = Math.cos(camYaw) * 0.75;
+  const shoulderOffsetZ = -Math.sin(camYaw) * 0.75;
+
+  const targetCamX = player.position.x + Math.sin(camYaw) * camDist + shoulderOffsetX;
+  const targetCamZ = player.position.z + Math.cos(camYaw) * camDist + shoulderOffsetZ;
+  const targetCamY = player.position.y + camHeight;
+
+  camera.position.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), Math.min(1, dt * 10));
+  camera.lookAt(
+    player.position.x + shoulderOffsetX * 0.6,
+    player.position.y + 1.65,
+    player.position.z + shoulderOffsetZ * 0.6
+  );
+
+  drawMinimap();
+  renderer.render(scene, camera);
+}
+
+// ==================== 12. START / RESTART HANDLERS ====================
+document.getElementById('start-btn').onclick = () => {
+  sound.init();
+  gameState.useZone = document.getElementById('chk-zone').checked;
+  zoneRing.visible = gameState.useZone;
+  gameState.started = true;
+  document.getElementById('start-overlay').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  showBanner('SELAMAT DATANG KE TERENGGANU', 'Ikuti jalan raya berasfalt & dekati Kristal Kuning untuk menjawab soalan Fiqh.');
+};
+
+document.getElementById('audio-toggle').onclick = () => {
+  const on = sound.toggle();
+  document.getElementById('audio-toggle').textContent = on ? 'Audio: ON' : 'Audio: OFF';
+};
+
+document.getElementById('restart-btn').onclick = () => {
+  gameState.score = 0;
+  gameState.completedCount = 0;
+  gameState.timeLeft = 480;
+  gameState.zoneRadius = 145;
+  gameState.paused = false;
+  player.position.set(0, 0, -45);
+  document.getElementById('score-val').textContent = '0';
+  document.getElementById('crystal-val').textContent = '0';
+  crystalObjects.forEach(c => { c.completed = false; c.group.visible = true; });
+  boosts.forEach(b => { b.active = true; b.mesh.visible = true; });
+  document.getElementById('end-overlay').style.display = 'none';
+  showBanner('MISI BAHARU BERMULA', 'Kumpul kesemua 10 Kristal Fiqh Solat Ketika Sakit!');
+};
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
